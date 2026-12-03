@@ -1,5 +1,6 @@
 import { NgModule } from '@angular/core';
 import { Routes, RouterModule } from '@angular/router';
+import { AuthGuardGuard } from './auth-guard/auth-guard.guard';
 import { LoginComponent } from './login/login.component';
 import { MainComponent } from './main/main.component';
 import { HomeComponent } from './home/home.component';
@@ -18,6 +19,8 @@ const routes: Routes = [
   {
     path: 'main',
     component: MainComponent,
+    canActivate: [AuthGuardGuard],
+    canActivateChild: [AuthGuardGuard],
     children: [
       { path: 'home', component: HomeComponent, outlet: 'div' },
       { path: 'personal-data-emp', component: PersonalDataEmpComponent, outlet: 'div' },

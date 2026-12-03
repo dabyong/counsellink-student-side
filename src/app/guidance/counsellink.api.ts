@@ -41,7 +41,7 @@ import {
 */
 
 /** ASSUMPTION A1: fallback base URL while environment.counsellinkApi is unset. Needs the trailing /api/. */
-export const COUNSELLINK_API_BASE = 'https://TODO-counsellink-api-host/api/';
+export const COUNSELLINK_API_BASE = environment.counsellinkApi;
 
 const REQUEST_TIMEOUT_MS = 20000;
 
@@ -199,6 +199,7 @@ export class CounselLinkApi {
 
   /** Errors the student can safely read. Never shows raw server text longer than a sentence or two. */
   private friendly(e: any): Error {
+    if (e && e.status === 401) { this.global.expireStudentSession(); return new Error('Your session has expired. Please log in again.'); }
     if (e && e.name === 'TimeoutError') { return new Error('The guidance server took too long to respond. Please try again.'); }
     if (e instanceof Error && (e as any).status === undefined) { return e; }
     if (e && e.status === 0) { return new Error('Cannot reach the guidance server. Please check your connection.'); }

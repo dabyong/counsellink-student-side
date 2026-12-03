@@ -4,7 +4,9 @@ import { Observable, of, throwError } from 'rxjs';
 import { map, catchError, timeout } from 'rxjs/operators';
 import { GlobalService } from '../global.service';
 
-const BASE_URL = 'https://dave55-001-site1.etempurl.com';
+import { environment } from '../../environments/environment';
+
+const BASE_URL = environment.counsellinkApi.replace(/\/api\/$/, '');
 
 export interface CreateAppointmentDto {
   idNumber: string;
@@ -60,7 +62,7 @@ export interface RescheduleDto {
 
 @Injectable({ providedIn: 'root' })
 export class CounselLinkIntegrationService {
-  useMock = true;
+  useMock = false;
 
   constructor(private http: Http, private global: GlobalService) {}
 
@@ -109,6 +111,7 @@ export class CounselLinkIntegrationService {
   }
 
   private friendlyError(e: any): string {
+    if (e && e.status === 401) { this.global.expireStudentSession(); return 'Your session has expired. Please log in again.'; }
     if (e && e.name === 'TimeoutError') { return 'Request timed out. Please try again.'; }
     if (e && e.status === 0) { return 'Cannot reach the server. Check your connection.'; }
     if (e instanceof Error) { return e.message; }

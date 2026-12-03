@@ -52,13 +52,8 @@ export function fetchBuildDetails(buildDetailsService: BuildDetailsHttpService) 
 
 export function jwtOptionsFactory(GlobalService) {
   return {
-    tokenGetter: () => {
-      if (GlobalService.getTokenStatus())
-        GlobalService.logout();
-      else
-        return GlobalService.getSession();
-    },
-    // whitelistedDomains: ["example.com"]
+    tokenGetter: () => GlobalService.getTokenStatus() ? null : GlobalService.getSession(),
+    whitelistedDomains: ['dave55-001-site1.etempurl.com']
   }
 }
 @NgModule({

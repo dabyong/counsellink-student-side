@@ -18,7 +18,7 @@ import { PasswordResetService } from './../password-reset-service.service';
 
 import { FormControl, Validators } from '@angular/forms';
 import { throwError } from 'rxjs';
-import { switchMap, finalize, delay } from 'rxjs/operators';
+import { switchMap, finalize } from 'rxjs/operators';
 
 @Component({
   selector: 'app-login',
@@ -105,56 +105,37 @@ export class LoginComponent {
     });
     swal.showLoading();
 
+    let issuedToken: string = null;
     this.api.apiUserLogin(this.username, this.password).pipe(
-      delay(500), // Optional: Add a slight delay for better UX
       switchMap((res: any) => {
-        // 1. Check for application-level errors embedded in the success response
-        if (res && res.data && res.data.isSuccess === false) {
-          // Throw a custom error containing the backend's specific status and message
-          return throwError({
-            status: res.data.statusCode,
-            message: res.data.errorMessage
-          });
+        const data = res && res.data;
+        if (!data || data.isSuccess !== true || typeof data.accessToken !== 'string' || !data.accessToken) {
+          return throwError({ status: 401, message: 'Invalid credentials.' });
         }
-        //console.log(res);
-        // 2. Safely extract the token based on your JSON structure
-        if (!res || !res.data || !res.data.accessToken) {
-          return throwError({
-            status: 'INVALID_CREDENTIALS',
-            message: 'No access token provided.'
-          });
-        }
-
-        this.token = res.data.accessToken;
-
-        const headers = new Headers({
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.token}`,
-        });
-        this.option = new RequestOptions({ headers: headers });
-
-        // Pass the new HttpHeaders to your API method
-        return this.api.apiAuthUserInfo({ headers });
+        issuedToken = data.accessToken;
+        return this.global.loadStudentSession(issuedToken);
       }),
       finalize(() => {
-        //swal.close();
+        this.password = '';
         this.isSubmitting = false;
       })
     ).subscribe(
-      (userInfo: any) => {
-        if (userInfo && userInfo.data) {
-          this.setsessions(this.token);
-        } else {
-          this.global.swalAlert(userInfo.message || 'Login failed', '', 'warning');
-        }
+      () => {
+        swal.close();
+        this.router.navigate(['main', { outlets: { div: 'home' } }]);
       },
-      (error: any) => this.handleAuthError(error)
+      (error: any) => {
+        this.global.clearStudentSession();
+        // An employee token or failed profile bootstrap must not remain an active student session.
+        if (issuedToken) { this.global.revokeStudentToken(issuedToken).subscribe(() => {}, () => {}); }
+        this.handleAuthError(error || {});
+      }
     );
   }
 
   private handleAuthError(error: any): void {
     // Extract the specific error message sent by your backend, or use a default
-    const apiMessage = error.message || "An unexpected error occurred.";
+    const apiMessage = error.status === 401 ? 'Username or password is incorrect, or the session is no longer valid.' : 'Unable to sign in to the synthetic API. Please try again.';
 
     switch (error.status) {
       case 401:
@@ -187,65 +168,17 @@ export class LoginComponent {
         );
         break;
       default:
-        this.global.swalAlertError(error);
-        this.global.swalAlertError(error);
         swal(
           "System Error",
-          "An unexpected error occurred. Please contact CDT.",
+          "Unable to connect or load the synthetic student profile. Please try again.",
           "error"
         );
     }
   }
 
-  setsessions(token, vali = null) {
-    this.global.requestToken(token)
-    this.global.setidname(this.username);
-    if (this.password == 'usl' || this.password == 'cicm_2019') {
-      this.global.setdefaultvalidate(true, vali, this.password)
-    } else {
-      this.global.setdefaultvalidate(false, false)
-    }
-    this.router.navigate(['main']);
-
-  }
-
+  // The synthetic staging API does not implement the legacy validation flow.
   openswal() {
-    swal({
-      title: 'Validate your Account',
-      html: "Input your last name together with your birthdate(MMDDYYYY).<br><br>Example: delacruz01151998",
-      input: 'text',
-      inputAttributes: {
-        autocapitalize: 'off',
-        value: '',
-        placeholder: 'last name and birth date',
-      },
-      showCancelButton: true,
-      confirmButtonText: 'Validate',
-      showLoaderOnConfirm: true,
-      preConfirm: (login) => {
-      },
-      allowOutsideClick: () => !Swal.isLoading()
-    }).then((result) => {
-      if (result.value != undefined) {
-        if (result.value != '') {
-          this.api.apiPersonInfo(this.username).subscribe(res => {
-            if (result.value.toLowerCase().replace(/\s/g, '') == (res.data.lastName.toLowerCase().replace(/\s/g, '') + res.data.dateOfBirth.substring(5, 7) + res.data.dateOfBirth.substring(8, 10) + res.data.dateOfBirth.substring(0, 4))) {
-              this.api.apiEmailConfirm(this.username).subscribe(res => {
-                this.setsessions(this.token, true)
-              }, Error => {
-                this.global.swalAlertError(Error)
-              });
-            } else {
-              this.global.swalAlert("Incorrect Input.", "Verify your validation information to the office of student affairs and services (OSAS).", "warning")
-            }
-          }, Error => {
-            this.global.swalAlertError(Error)
-          });
-        }
-        else
-          this.global.swalAlert("Incorrect Input.", "Verify your validation information to the office of student affairs and services (OSAS).", "warning")
-      }
-    })
+    this.global.swalAlert('Unavailable', 'Account validation is not available in synthetic staging.', 'info');
   }
 
   openDialogTermsOfUse(): void {
@@ -358,7 +291,8 @@ export class LoginComponent {
     this.togglePasswordResetTrigger();
   }
   togglePasswordReset() {
-    this.passwordReset = !this.passwordReset;
+    this.passwordReset = false;
+    this.global.swalAlert('Unavailable', 'Password reset is not available in synthetic staging.', 'info');
   }
   togglePasswordResetTrigger() {
     this.resetTrigger = !this.resetTrigger;
