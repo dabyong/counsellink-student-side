@@ -65,6 +65,7 @@ export class AppointmentDraftService {
   }
 
   private friendly(e: any): Error {
+    if (e && e.status === 401) { this.global.expireStudentSession(); return new Error('Your session has expired. Please log in again.'); }
     if (e instanceof Error && (e as any).status === undefined) { return e; }
     if (e && e.name === 'TimeoutError') { return new Error('Request timed out. Please try again.'); }
     if (e && e.status === 0) { return new Error('Cannot reach the server. Check your connection.'); }

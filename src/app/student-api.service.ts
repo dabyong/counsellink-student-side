@@ -4,8 +4,6 @@ import { GlobalService } from './global.service';
 import { Observable, throwError } from 'rxjs';
 import { catchError, timeout } from 'rxjs/operators';
 import { map, switchMap } from 'rxjs/operators';
-import JSEncrypt from 'jsencrypt'; // Import the library
-import * as uuid from 'uuid';
 
 
 @Injectable({
@@ -16,83 +14,15 @@ export class StudentApiService {
   constructor(public global: GlobalService,private http: Http) { }
 
   apiUserLogin(username, password): Observable<any> {
-    var header = new Headers();
-    header.append("Content-Type", "application/json");
-    var option = new RequestOptions({ headers: header });
-
-    const id = this.global.tokenID;
-
-    // 1. Fetch the public key
-    return this.http.get(this.global.api + 'Metadata', option).pipe(
-      // Map the response to JSON (Legacy Http module style)
-      map(response => response.json()),
-      switchMap(keyResponse => this.global.apiPublicAPICurrentServerTime().pipe(
-        map(serverTime => ({ keyResponse, serverTime }))
-      )),
-
-      // 2. switchMap waits for the first request to finish, then allows you to return a new request
-      switchMap(({ keyResponse, serverTime }) => {
-        const rawPayload = {
-          UserName: username,
-          Password: password,
-          AppName: 'GuidanceCounselLink',
-          AppId: 'AF523337-A792-4115-A9E4-FFF3120BECDF',
-          Timestamp: new Date(serverTime.data).getTime(),
-          Nonce: uuid.v4() // Generate a unique nonce for each request
-        };
-
-        if (isNaN(rawPayload.Timestamp)) {
-          throw new Error('Invalid server time');
-        }
-
-        // Encrypt the payload
-        const encryptor = new JSEncrypt();
-        encryptor.setPublicKey(keyResponse.metadata);
-
-        const jsonString = JSON.stringify(rawPayload);
-        const encryptedString = encryptor.encrypt(jsonString);
-
-        if (!encryptedString) {
-          throw new Error('Encryption failed');
-        }
-
-        // Prepare the final payload expected by your .NET 10 backend
-        const loginPayload = {
-          EncryptedPayload: encryptedString
-        };
-
-        // 3. Return the POST request 
-        return this.http.post(this.global.api + 'Auth/UserLogin', loginPayload, option).pipe(
-          map(res => res.json())
-        );
-      })
-      // Handle any errors that occur during the process 
-      //,catchError(error => {
-      //console.error('Error during login process:', error);
-      //return throwError(error);
-      //return "Success";
-      //})
-
-    );
-
+    const headers = new Headers({ 'Content-Type': 'application/json' });
+    return this.http.post(this.global.api + 'Auth/UserLogin',
+      JSON.stringify({ username: String(username).trim(), password }),
+      new RequestOptions({ headers })).pipe(timeout(15000), map(response => response.json()));
   }
 
   apiAuthLogin(username, password): Observable<any> {
-    var header = new Headers();
-    header.append("Content-Type", "application/json");
-    var option = new RequestOptions({ headers: header });
-    // const id  = "Ex1yk5S*9ceh"
-    const id  = this.global.tokenID
-    return this.http.post(this.global.api+'Auth/login' ,{
-      'userName':username,
-      'password':password,
-      'AppName':'GuidanceCounselLink',
-      'AppId':'AF523337-A792-4115-A9E4-FFF3120BECDF'
-    },option)
-      .map(response => response.json())
+    return this.apiUserLogin(username, password);
   }
-
-
 
   apiAuthUserInfo(option): Observable<any>{
     return this.http.get(this.global.api+'Auth/UserInfo',option)

@@ -78,43 +78,11 @@ export class MainComponent implements OnInit {
   }
 
   setInitialCredentials() {
-    this.global.swalLoading("");
-    this.header.append("Content-Type", "application/json");
-    this.header.append("Authorization", "Bearer " + this.global.getSession());
-    this.global.option = new RequestOptions({ headers: this.header });
-    this.api.apiAccess()
-      .subscribe(res => {
-        this.global.swalClose()
-        this.global.userroles = res.roles
-        //console.log(res.roles)
-
-        if (this.global.getvalidation().dp) {
-          this.openDialogChangePassword(res.roles)
-        } else {
-          if (res.roles.length > 1) {
-            this.openDialogopenroles(res.roles)
-          } else {
-            if (res.roles.includes('Employee')) {
-              this.global.setrole('Employee')
-              this.StudentRole = false;
-              this.EmployeeRole = true;
-              this.employeefunc()
-            }
-            else {
-              this.global.setrole('Student')
-              this.StudentRole = true;
-              this.EmployeeRole = false;
-              this.global.getallapi(0, '')
-              this.id = this.global.requestid();
-              this.displaysem = this.global.sydisplay;
-
-            }
-          }
-        }
-      }, Error => {
-        //this.global.swalAlertError()
-        this.global.logout()
-      });
+    // The route guard has already verified identity and loaded the synthetic profile.
+    this.StudentRole = true;
+    this.EmployeeRole = false;
+    this.id = this.global.requestid();
+    this.displaysem = this.global.sydisplay;
   }
 
   blacklistedStopped() {
@@ -381,49 +349,14 @@ export class MainComponent implements OnInit {
   }
 
   openDialogAnnouncement(): void {
-    const dialogRef = this.dialog.open(AnnouncementComponent, {
-      width: '700px', disableClose: false, data: { role: this.global.requestrole() }
-    });
-
-    dialogRef.afterClosed().subscribe(result => {
-      //console.log(result)
-      if (result != undefined) {
-        if (result.result == 'saved') {
-
-        }
-      }
-
-    });
+    this.global.swalAlert('Unavailable', 'This university service is outside synthetic staging.', 'info');
   }
 
   openDialogChangePassword(val = null): void {
-    const dialogRef = this.dialog.open(ChangePasswordComponent, {
-      width: '450px', disableClose: true
-    });
-
-    dialogRef.afterClosed().subscribe(result => {
-      //console.log(result)
-      if (result != undefined) {
-        if (result == 'saved') {
-          this.openDialogopenroles(val)
-        }
-      }
-    });
+    this.global.swalAlert('Unavailable', 'This university service is outside synthetic staging.', 'info');
   }
   openDialogWifiStatus(type): void {
-
-    const dialogRef = this.dialog.open(WifiStatusComponent, {
-      width: '500px', disableClose: false, data: { type }
-    });
-
-    dialogRef.afterClosed().subscribe(result => {
-      //console.log(result)
-      if (result != undefined) {
-        if (result.result == 'saved') {
-
-        }
-      }
-    });
+    this.global.swalAlert('Unavailable', 'This university service is outside synthetic staging.', 'info');
   }
 
 

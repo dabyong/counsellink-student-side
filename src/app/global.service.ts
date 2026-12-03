@@ -9,7 +9,9 @@ import { DomSanitizer } from '@angular/platform-browser';
 import Swal from 'sweetalert2';
 const swal = Swal;
 import { AnnouncementComponent } from './pages/announcement/announcement.component';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, Observable, forkJoin, throwError } from 'rxjs';
+import { map, switchMap, timeout } from 'rxjs/operators';
+import { environment } from '../environments/environment';
 @Injectable()
 export class GlobalService {
   token: any;
@@ -20,7 +22,10 @@ export class GlobalService {
   borrowRequestCount = 0;
 
 
-  api = 'https://apidev.usl.edu.ph/api/'; // production server
+  readonly api = environment.counsellinkApi;
+  private readonly sessionKey = 'counsellink.synthetic.student.token';
+  private authenticatedStudentId: string = null;
+  private signingOut = false;
   tokenID = "Ex1yk5S*9ceh"
   api2 = 'https://phpservices.usl.edu.ph/getphpfile/acctgapis.php/';
   acctgApi = 'https://phpservices.usl.edu.ph/';
@@ -175,15 +180,10 @@ export class GlobalService {
     private router: Router,
     private http: Http,
     private domSanitizer: DomSanitizer) {
-    if (this.storage.get('token') != null) {
-      this.requestToken(this.storage.get('token'));
-    } else {
-
-    }
-
+    // Do not import legacy university tokens, cached IDs or passwords.
+    const token = this.getSession();
+    if (token) { this.requestToken(token); }
   }
-
-
 
   private panelState = new BehaviorSubject<boolean>(false); // Default to false (collapsed)
   panelState$ = this.panelState.asObservable();
@@ -192,43 +192,106 @@ export class GlobalService {
     this.panelState.next(isExpanded);
   }
 
-  //check token session expiration
-  getTokenStatus() {
-    var jwtToken;
-    var expires;
-    var dateTimeNow
-    if (this.getSession()) {
-      jwtToken = JSON.parse(atob(this.getSession().split('.')[1]))
-      expires = new Date(jwtToken.exp * 1000).toISOString()
-      dateTimeNow = new Date().toISOString();
-      if (dateTimeNow > expires) {
-        //get refresh token
-        //if refresh token getter message is expired, return true to logout user else, assign new token to session storage
-        //if expired: res.message: "Expired refresh token"
-        //else: res.token
-        this.apiAuthRefreshToken(this.getSession())
-          .subscribe(res => {
+  // Expiration is a client convenience only; the API validates the actual session.
+  getTokenStatus(): boolean {
+    const token = this.getSession();
+    if (!token) { return true; }
+    try {
+      const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const claims = JSON.parse(atob(part + '='.repeat((4 - part.length % 4) % 4)));
+      return typeof claims.exp !== 'number' || claims.exp * 1000 <= Date.now();
+    } catch (error) { return true; }
+  }
 
-            if (!res.token) {
-              this.logout();
-              return true;
-            } else {
-              this.removeSession(); // destroys current session
-              this.setSession(res.token);// assigns new token session
-              this.requestToken(res.token); // assigns new header instance for api authorization
-              return false;
+  /** Validate the token against UserInfo before making any student-scoped request. */
+  loadStudentSession(token: string): Observable<boolean> {
+    const headers = new Headers({ 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token });
+    const options = new RequestOptions({ headers });
+    const get = (path: string): Observable<any> => this.http.get(this.api + path, options)
+      .pipe(timeout(15000), map(response => response.json().data));
+    return get('Auth/UserInfo').pipe(
+      switchMap(identity => {
+        const id = identity && identity.idNumber;
+        if (!identity || identity.identityKind !== 'student' || typeof id !== 'string' || !id.trim() || identity.employeeId) {
+          return throwError({ status: 403, message: 'A student account is required.' });
+        }
+        const student = encodeURIComponent(id);
+        return get('PublicAPI/ActiveSchoolYear').pipe(
+          switchMap(active => {
+            if (!active || typeof active.schoolYear !== 'string' || !active.schoolYear) {
+              return throwError(new Error('The active school year is unavailable.'));
             }
-          }, Error => {
-            this.swalAlertError(Error)
-            console.log(Error)
-          });
+            const year = active.schoolYear;
+            return forkJoin(
+              get('StudentPortal/StudentInfo/' + student + '/' + encodeURIComponent(year)),
+              get('StudentPortal/PersonInfo/' + student),
+              get('StudentPortal/EnrollmentHistory/' + student)
+            ).pipe(map(results => {
+              const profile = results[0], person = results[1];
+              if (!profile || !person || profile.idNumber !== id || person.idNumber !== id || !Array.isArray(results[2])) {
+                throw new Error('The authenticated student profile could not be verified.');
+              }
+              this.requestToken(token);
+              this.authenticatedStudentId = id;
+              this.idnumber = id;
+              this.role = 'Student';
+              this.userroles = ['Student'];
+              this.portaltext = 'Student';
+              this.sy = profile.schoolYear || year;
+              this.constSY = this.sy;
+              this.schoolyear = this.sy;
+              this.ActiveConfiguration = year;
+              this.sydisplay = this.syDisplay(this.sy);
+              this.studinfo = profile;
+              this.userinfo = person;
+              this.enrollmenthist = results[2];
+              this.lastSY = profile.enrollmentStatus || '';
+              this.image = 'assets/noimage.jpg';
+              this.loading = true;
+              return true;
+            }));
+          })
+        );
+      })
+    );
+  }
 
-      } else
-        return false;
+  /** Best-effort server revocation using only the synthetic API origin. */
+  revokeStudentToken(token: string): Observable<any> {
+    const headers = new Headers({ 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token });
+    return this.http.post(this.api + 'Auth/Logout', '{}', new RequestOptions({ headers })).pipe(timeout(10000));
+  }
 
-    } else {
-      // return false;
-    }
+  clearStudentSession(): void {
+    this.removeSession();
+    this.authenticatedStudentId = null;
+    this.idnumber = '';
+    this.role = '';
+    this.userroles = [];
+    this.portaltext = 'USL My';
+    this.token = null;
+    this.header = new Headers();
+    this.option = new RequestOptions({ headers: this.header });
+    this.studinfo = undefined;
+    this.userinfo = undefined;
+    this.enrollmenthist = [];
+    this.loading = false;
+    this.sy = '';
+    this.constSY = '';
+    this.schoolyear = '';
+  }
+
+  expireStudentSession(): void {
+    if (this.signingOut) { return; }
+    this.signingOut = true;
+    this.clearStudentSession();
+    this.returnToLogin();
+  }
+
+  private returnToLogin(): void {
+    // Reload the portal to discard singleton guidance caches from the old identity.
+    window.location.hash = '#/login';
+    window.location.reload();
   }
 
   resetthis() {
@@ -242,33 +305,15 @@ export class GlobalService {
     this.loading = false;
   }
   requestid() {
-    return this.storage.get('id');
+    return this.authenticatedStudentId;
   }
 
-  setdefaultvalidate(pw, vali, pwd = null) {
-    this.storage.set('defaultpw', pw);
-    if (vali == null) {
-      this.storage.set('validated', false);
-    } else {
-      this.storage.set('validated', vali);
-    }
-
-    this.storage.set('pwd', pwd);
-  }
-
-  getvalidation() {
-    var arr;
-    arr = { dp: this.storage.get('defaultpw'), vali: this.storage.get('validated'), pwd: this.storage.get('pwd') };
-    return arr;
-  }
-
-  setidname(val1) {
-    this.storage.set('id', val1);
-  }
-  setrole(val1) {
-    this.storage.set('role', val1);
-  }
-  requestrole() { return this.storage.get('role'); }
+  // Legacy compatibility methods do not store passwords or establish identity.
+  setdefaultvalidate(pw, vali, pwd = null) { }
+  getvalidation() { return { dp: false, vali: false, pwd: null }; }
+  setidname(val1) { /* identity is set exclusively by loadStudentSession */ }
+  setrole(val1) { if (val1 === 'Student' && this.authenticatedStudentId) { this.role = val1; } }
+  requestrole() { return this.authenticatedStudentId ? this.role : null; }
 
   requestToken(toks) {
     this.token = toks;
@@ -315,43 +360,32 @@ export class GlobalService {
   }
 
   setSession(val) {
-    this.storage.set('token', val);
+    if (val) { sessionStorage.setItem(this.sessionKey, val); }
   }
 
-  getSession() {
-    return this.storage.get('token');
+  getSession(): string {
+    return sessionStorage.getItem(this.sessionKey);
   }
 
   removeSession() {
-    this.storage.remove('token');
+    sessionStorage.removeItem(this.sessionKey);
   }
 
   logout() {
-    let timerInterval;
-    swal({
-      allowOutsideClick: false,
-      title: 'Auto close alert!',
-      html: 'You will be Logged out from the system.',
-      timer: 2000,
-      onOpen: () => {
-        swal.showLoading();
-        timerInterval = setInterval(() => {
-        }, 100);
-      },
-      onClose: () => {
-        clearInterval(timerInterval);
+    if (this.signingOut) { return; }
+    this.signingOut = true;
+    const token = this.getSession();
+    this.clearStudentSession();
+    if (!token) { this.returnToLogin(); return; }
+    this.revokeStudentToken(token).subscribe(
+      () => this.returnToLogin(),
+      error => {
+        if (error && error.status === 401) { this.returnToLogin(); return; }
+        // Local state is already removed; do not claim remote revocation succeeded.
+        swal('Signed out locally', 'Server logout could not be confirmed.', 'warning')
+          .then(() => this.returnToLogin());
       }
-    }).then((result) => {
-      if (
-        // Read more about handling dismissals
-        result.dismiss === swal.DismissReason.timer
-      ) {
-        this.storage.remove('token');
-        this.storage.remove('id');
-        this.storage.remove('role');
-        window.location.reload();
-      }
-    });
+    );
   }
 
   swalSuccess(bat) {

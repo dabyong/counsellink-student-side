@@ -71,9 +71,7 @@ export class AppComponent {
     }else{
       this.global.portaltext="USL My"
     }
-    this.signalRService.startConnection();
-    this.signalRService.addTransferNotificationtDataListener();
-    this.getNotification();
+    // Legacy university notification hub is not part of synthetic staging.
   }
   getNotification() {
     this.api.getPublicNotifications()
@@ -87,13 +85,9 @@ export class AppComponent {
   }
 
   proceed(text){
-    if (this.global.requestrole()==text) {
-      // code...
-    }else{
-      this.global.setrole(text)
-      window.location.reload();
+    if (text !== 'Student') {
+      this.openSnackBar(text, 'Close');
     }
-
   }
 
   logout(){
