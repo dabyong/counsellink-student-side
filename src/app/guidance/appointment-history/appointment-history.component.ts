@@ -42,6 +42,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
   private dialogRef: MatDialogRef<any> = null;
   mode: 'book' | 'reschedule' = 'book';
   editingConcernDetails = false;
+  private reviewedPendingProposalId: number | null = null;
   target: Appointment = null;
   form = { concernTypeId: '', date: '', notes: '' };
   minDate = '';
@@ -252,7 +253,10 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
     this.activeDraft = null;   // ensure normal reschedule mode
     this.mode = 'reschedule';
     this.resetForm();
-    this.editingConcernDetails = !this.isCounselorInitiated(a) && !this.isFollowUp(a);
+    // The cumulative API reserves ordinary concern edits for counselors; drafts remain editable.
+    this.editingConcernDetails = false;
+    const pending = this.pendingV2ByAppointment[a.id];
+    this.reviewedPendingProposalId = pending ? Number(pending.rescheduleHistoryID || pending.RescheduleHistoryID) : null;
     this.followUpRescheduleNote = '';
     if (this.editingConcernDetails) {
       this.form.concernTypeId = a.concernTypeId || (this.concernTypes.find(t => t.name === a.concernTypeName) || { id: '' }).id;
@@ -642,12 +646,13 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
       if (accepted !== true || this.actionLoading) { return; }
       if (reschedule) {
         const current = this.pendingV2ByAppointment[a.id];
-        if (!current || String(current.proposedStartDateTime || '') !== start ||
+        if (!current || Number(current.rescheduleHistoryID || current.RescheduleHistoryID) !== Number(proposal.rescheduleHistoryID || proposal.RescheduleHistoryID) ||
+            String(current.proposedStartDateTime || '') !== start ||
             String(current.proposedEndDateTime || '') !== end || !this.counselorV2Pending(a)) {
           this.actionError = 'The proposed schedule has changed. Please review it again.';
           return;
         }
-        this.acceptReschedule(a);
+        this.acceptReschedule(a, Number(proposal.rescheduleHistoryID || proposal.RescheduleHistoryID));
       } else if (!this.hasV2Pending(a)) {
         this.confirmCounselorInitiated(a);
       }
@@ -714,7 +719,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
     this.actionLoading = true;
     this.actionError = '';
     this.notice = '';
-    this.guidance.studentConfirm(a.id).subscribe(
+    this.guidance.studentConfirm(a).subscribe(
       (updated: Appointment) => {
         this.actionLoading = false;
         // Track this ID so the Confirm button is hidden even though the backend status
@@ -723,7 +728,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
         // Patch the item in the current list to reflect the returned state immediately.
         const idx = this.items.findIndex(x => x.id === updated.id);
         if (idx >= 0) { this.items[idx] = updated; }
-        this.notice = 'Appointment confirmed. Your counselor will be notified.';
+        this.notice = 'Appointment confirmed.';
         // Re-fetch the list to sync with the backend.
         this.load();
       },
@@ -735,7 +740,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
   }
 
   /** Accept a counselor-proposed reschedule: PUT /api/appointments/{id}/accept-reschedule. */
-  acceptReschedule(a: Appointment) {
+  acceptReschedule(a: Appointment, proposalId: number) {
     if (this.actionLoading) { return; }
     this.actionLoading = true;
     this.actionError = '';
@@ -744,7 +749,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
       this.actionError = 'No counselor proposal is awaiting your response.';
       return;
     }
-    this.guidance.acceptReschedule(a.id).subscribe(
+    this.guidance.acceptReschedule(a.id, proposalId).subscribe(
       () => {
         this.actionLoading = false;
         this.load();
@@ -866,8 +871,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
     this.formError = '';
     if (!this.form.date) { return; }
     if (this.form.date < this.minDate) { this.formError = 'Please choose today or a later date.'; return; }
-    if (this.guidance.isWeekend(this.form.date)) { this.formError = 'Appointments are not available on weekends.'; return; }
-    const availabilityCounselorId = (this.isFollowUp(this.target) && this.target.counselorId) ? this.target.counselorId : (this.counselor && this.counselor.id);
+    const availabilityCounselorId = (this.mode === 'reschedule' && this.target && this.target.counselorId) ? this.target.counselorId : (this.counselor && this.counselor.id);
     if (!availabilityCounselorId) {
       this.formError = this.counselorError || 'Counselor info is not available yet. Please close and try again.';
       return;
@@ -885,7 +889,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
 
   slotLabel(s: TimeSlot): string {
     if (s.status === 'Own') { return 'Your appointment'; }
-    if (s.status === 'Unavailable') { return 'Booked'; }
+    if (s.status === 'Unavailable') { return 'Unavailable'; }
     return s.label;
   }
 
@@ -957,7 +961,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
         return;
       }
       const appointmentId = this.target.id;
-      const submitReschedule = () => this.guidance.reschedule(appointmentId, req).subscribe(
+      const submitReschedule = () => this.guidance.reschedule(appointmentId, req, this.reviewedPendingProposalId).subscribe(
         (updated: Appointment) => {
           this.saving = false;
           if (this.dialogRef) { this.dialogRef.close(); }

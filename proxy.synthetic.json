@@ -1,0 +1,12 @@
+{
+  "/api": {
+    "target": "https://dave55-001-site1.etempurl.com",
+    "secure": true,
+    "changeOrigin": true
+  },
+  "/health": {
+    "target": "https://dave55-001-site1.etempurl.com",
+    "secure": true,
+    "changeOrigin": true
+  }
+}

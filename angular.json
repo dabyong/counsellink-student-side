@@ -86,6 +86,7 @@
                     "builder": "@angular-devkit/build-angular:dev-server",
                     "options": {
                         "browserTarget": "myportal:build",
+                        "proxyConfig": "proxy.synthetic.json",
                         "port": 4500
                     },
                     "configurations": {

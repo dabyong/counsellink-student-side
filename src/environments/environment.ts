@@ -10,9 +10,8 @@ export const environment = {
   hitpayApiDomain: 'sandbox.hit-pay.com',
 
   // CounselLink API (Guidance Counseling micro-service).
-  // TODO: replace with the real host once confirmed by the backend team (must end with /api/).
-  // e.g. 'https://counsellink.usl.edu.ph/api/'
-  counsellinkApi: 'https://dave55-001-site1.etempurl.com/api/'
+  // The development server proxies the synthetic API using verified TLS.
+  counsellinkApi: '/api/'
 };
 
 /*
