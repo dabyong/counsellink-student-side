@@ -147,7 +147,6 @@ const norm = (s: any) => String(s === null || s === undefined ? '' : s).trim().t
 export class CounselLinkApi {
   private statuses: Named[] = null;
   private types: Named[] = null;
-  private counselorRows: any[] = null;
   /** Raw appointment rows by id, so a later PUT can resend the fields we are not changing. */
   private raw: { [id: number]: any } = {};
 
@@ -240,8 +239,8 @@ export class CounselLinkApi {
   }
 
   private getCounselorRows(): Observable<any[]> {
-    if (this.counselorRows) { return of(this.counselorRows); }
-    return this.get('counselors').pipe(map(b => rows(b)), tap(c => this.counselorRows = c));
+    // Directory scope is resolved by the backend for each authenticated student.
+    return this.get('counselors').pipe(map(b => rows(b)));
   }
 
   private lookups(): Observable<Lookups> {
@@ -271,37 +270,13 @@ export class CounselLinkApi {
    * the assignment states one. An explicit mismatch excludes the counselor; the best match wins.
    */
   getCounselor(p: StudentProfile, departmentCode: string): Observable<Counselor> {
-    return forkJoin(this.get('counselor-assignments'), this.getCounselorRows()).pipe(map(r => {
-      const assignments = rows(r[0]);
-      const counselors = r[1].filter(c => field(c, 'isActive') !== false);
-      let best: { id: string, score: number } = null;
-      assignments.forEach(a => {
-        const id = String(field(a, 'employeeID') || '');
-        if (!id || !counselors.some(c => norm(field(c, 'employeeID')) === norm(id))) { return; }
-        let score = 0;
-        const dept = norm(field(a, 'departmentID'));
-        if (dept) {
-          if (dept !== norm(departmentCode) && dept !== norm(p.departmentId)) { return; }
-          score += 4;
-        }
-        const prog = norm(field(a, 'programID'));
-        if (prog) {
-          if (prog !== norm(p.courseCode) && prog !== norm(p.course)) { return; }
-          score += 2;
-        }
-        const yr = field(a, 'yearOrGradeLevel');
-        if (yr !== null && yr !== undefined && yr !== '') {
-          if (+yr !== +p.yearLevel) { return; }
-          score += 1;
-        }
-        if (!best || score > best.score) { best = { id: id, score: score }; }
-      });
-      if (!best) { throw new Error('No guidance counselor is assigned to your department yet.'); }
-      return {
-        id: best.id,
-        name: this.counselorName(counselors, best.id) || 'Guidance Counselor',
-        departmentCode: departmentCode
-      };
+    // The API already returns only eligible active counselors for this student.
+    // Preserve the existing single-counselor UI and use server directory order.
+    return this.getCounselorRows().pipe(map(counselors => {
+      const counselor = counselors.find(row => !!field(row, 'employeeID'));
+      if (!counselor) { throw new Error('No guidance counselor is assigned to your department yet.'); }
+      const id = String(field(counselor, 'employeeID'));
+      return { id, name: this.counselorName(counselors, id) || 'Guidance Counselor', departmentCode };
     }));
   }
 
@@ -322,35 +297,31 @@ export class CounselLinkApi {
 
   // ------------------------------------------------------------------ slots
 
-  /**
-   * ASSUMPTION A5: start times ('HH:mm') already used on that date by this counselor.
-   * Returns tuples of { startTime, studentId } so the caller can distinguish own vs others.
-   * The student's own idNumber is used ONLY to mark the slot as 'Own' — no other student
-   * data is ever exposed to the UI.
-   */
-  getTakenSlotDetails(counselorId: string, date: string): Observable<{ startTime: string, studentId: string }[]> {
-    return forkJoin(
-      this.get('appointments', { SearchEmployeeID: counselorId, SearchStartDate: date, SearchEndDate: date }),
-      this.getStatuses()
-    ).pipe(map(r => {
-      const taken: { startTime: string, studentId: string }[] = [];
-      rows(r[0]).forEach(row => {
-        if (toYmd(field(row, 'appointmentDate')) !== date) { return; }
-        const st = r[1].filter(s => s.id === +field(row, 'appointmentStatusID'))[0];
-        if (st && labelFor(st.name) === 'Rescheduled') { return; }
-        const t = toHm(field(row, 'appointmentTime'));
-        const sid = String(field(row, 'idNumber') || '');
-        if (t && !taken.some(x => x.startTime === t)) {
-          taken.push({ startTime: t, studentId: sid });
-        }
-      });
-      return taken;
-    }));
+  /** Exact, privacy-safe ranges from the server; never derive availability from other students. */
+  getAvailability(counselorId: string, date: string): Observable<{ startTime: string, endTime: string, isAvailable: boolean }[]> {
+    return this.get('scheduling/v1/availability', { employeeId: counselorId, startDate: date, endDate: date }).pipe(
+      map(body => rows(body).filter(row => toYmd(field(row, 'scheduleDate')) === date).map(row => ({
+        startTime: toHm(field(row, 'startTime')),
+        endTime: toHm(field(row, 'endTime')),
+        isAvailable: field(row, 'isAvailable') === true
+      })).filter(slot => !!slot.startTime && !!slot.endTime && slot.endTime > slot.startTime))
+    );
   }
 
-  /** Legacy helper used by the existing reschedule() path; kept for compatibility. */
-  getTakenStarts(counselorId: string, date: string): Observable<string[]> {
-    return this.getTakenSlotDetails(counselorId, date).pipe(map(slots => slots.map(s => s.startTime)));
+  /** Own slots can be marked only by matching this student's scoped records. */
+  getOwnSlotDetails(counselorId: string, date: string): Observable<{ startTime: string, endTime: string }[]> {
+    const studentId = String(this.global.requestid() || '');
+    if (!studentId) { return throwError(new Error('Student session is missing. Log in again.')); }
+    return this.get('appointments', { SearchIDNumber: studentId, SearchEmployeeID: counselorId, SearchStartDate: date, SearchEndDate: date }).pipe(
+      map(body => rows(body).filter(row => String(field(row, 'idNumber') || '') === studentId &&
+        String(field(row, 'employeeID') || '') === counselorId &&
+        toYmd(field(row, 'appointmentDate')) === date &&
+        [1, 2].indexOf(Number(field(row, 'appointmentStatusID'))) >= 0 &&
+        Number(field(row, 'attendanceStatusID')) !== 3).map(row => ({
+          startTime: toHm(firstDefined(row, ['startTime', 'appointmentTime'])),
+          endTime: toHm(field(row, 'endTime'))
+        })))
+    );
   }
 
   // ----------------------------------------------------------- appointments
@@ -358,7 +329,7 @@ export class CounselLinkApi {
   private toAppointment(row: any, lk: Lookups): Appointment {
     const id = +field(row, 'appointmentID');
     this.raw[id] = row;
-    const start = toHm(field(row, 'appointmentTime'));
+    const start = toHm(firstDefined(row, ['startTime', 'appointmentTime']));
     const counselorId = String(field(row, 'employeeID') || '');
     const typeId = field(row, 'appointmentTypeID');
     const type = lk.types.filter(t => t.id === +typeId)[0];
@@ -378,7 +349,7 @@ export class CounselLinkApi {
       concernTypeName: String(field(row, 'concernType') || field(row, 'ConcernType') || ''),
       date: toYmd(field(row, 'appointmentDate')),
       startTime: start,
-      endTime: endFor(start),
+      endTime: toHm(field(row, 'endTime')),
       status: isNoShow ? 'No-show' : labelFor(statusName),
       schoolYear: String((this.global as any).syear || this.global.constSY || this.global.sy || ''),
       notes: String(field(row, 'concernDescription') || '')
@@ -500,7 +471,7 @@ export class CounselLinkApi {
    * Allowed for BOTH 'Pending' AND 'Approved' appointments (REQ 1B — rescheduling after counselor approval).
    * A live failure surfaces as a friendly error; it is never silently swallowed.
    */
-  reschedule(p: StudentProfile, id: number, req: RescheduleRequest): Observable<Appointment> {
+  reschedule(p: StudentProfile, id: number, req: RescheduleRequest, expectedPendingProposalId: number | null = null): Observable<Appointment> {
     return this.studentAppointments(p).pipe(switchMap(all => {
       const old = all.filter(a => a.id === id)[0];
       if (!old || (old.status !== 'Pending' && old.status !== 'Approved')) {
@@ -511,7 +482,8 @@ export class CounselLinkApi {
         actorID: p.idNumber,
         newStart: req.date + 'T' + req.startTime + ':00',
         newEnd: req.date + 'T' + req.endTime + ':00',
-        rescheduleNote: 'Proposed by student for ' + req.date + ' ' + req.startTime + '.'
+        rescheduleNote: 'Proposed by student for ' + req.date + ' ' + req.startTime + '.',
+        expectedPendingProposalId
       };
       return this.send('post', 'appointments/' + id + '/reschedule-v2/proposals', body).pipe(
         switchMap(() => this.studentAppointments(p).pipe(map(list => {
@@ -565,39 +537,25 @@ export class CounselLinkApi {
     }));
   }
 
-  /**
-   * PUT /api/appointments/{id}/confirm — ConfirmAppointmentDto.
-   * Used for counselor-initiated requests: the counselor employee ID and the
-   * appointment's scheduled date/time are sent to the API's counselor confirm action.
-   */
+  /** Accept only the counselor-initiated schedule the student reviewed. */
   counselorConfirm(p: StudentProfile, appointment: Appointment): Observable<Appointment> {
-    const body = {
-      employeeID: appointment.counselorId,
-      confirmedDate: appointment.date,
-      confirmedTime: appointment.startTime
-    };
-    return this.send('put', 'appointments/' + appointment.id + '/confirm', body).pipe(
-      switchMap(() => this.studentAppointments(p).pipe(map(list => {
-        const found = list.filter(a => a.id === appointment.id)[0];
-        if (!found) { throw new Error('Appointment accepted, but could not be reloaded. Please check your history.'); }
-        return found;
-      })))
-    );
+    return this.studentConfirm(p, appointment);
   }
 
-  /**
-   * PUT /api/appointments/{id}/student-confirm — body: StudentIdNumberDto { idNumber: string }.
-   * Called when a student confirms a counselor-approved appointment.
-   * Returns the updated appointment if re-fetch succeeds.
-   */
-  studentConfirm(p: StudentProfile, id: number): Observable<Appointment> {
-    return this.send('put', 'appointments/' + id + '/student-confirm', { idNumber: p.idNumber }).pipe(
-      switchMap(() => this.studentAppointments(p).pipe(map(list => {
-        const found = list.filter(a => a.id === id)[0];
-        if (!found) { throw new Error('Appointment confirmed, but could not be loaded. Please check your history.'); }
-        return found;
-      })))
-    );
+  studentConfirm(p: StudentProfile, appointment: Appointment): Observable<Appointment> {
+    if (!appointment.counselorId || !appointment.date || !appointment.startTime || !appointment.endTime) {
+      return throwError(new Error('The reviewed schedule is incomplete. Refresh the appointment before accepting.'));
+    }
+    const id = appointment.id;
+    return this.send('put', 'appointments/' + id + '/student-confirm', {
+      idNumber: p.idNumber,
+      expectedSchedule: { counselorId: appointment.counselorId, date: appointment.date,
+        startTime: appointment.startTime + ':00', endTime: appointment.endTime + ':00' }
+    }).pipe(switchMap(() => this.studentAppointments(p).pipe(map(list => {
+      const found = list.find(row => row.id === id);
+      if (!found) { throw new Error('Appointment accepted, but could not be reloaded. Please check your history.'); }
+      return found;
+    }))));
   }
 
   /** Read the active bidirectional proposal using the logged-in student ID.
@@ -623,9 +581,10 @@ export class CounselLinkApi {
    * Called when a student accepts a counselor-proposed reschedule.
    * Returns the updated appointment if re-fetch succeeds.
    */
-  acceptReschedule(p: StudentProfile, id: number): Observable<Appointment> {
+  acceptReschedule(p: StudentProfile, id: number, proposalId: number): Observable<Appointment> {
+    if (!Number.isInteger(proposalId) || proposalId <= 0) { return throwError(new Error('Please review the active proposal again.')); }
     return this.send('put', 'appointments/' + id + '/reschedule-v2/accept',
-      { actorRole: 'Student', actorID: p.idNumber }).pipe(
+      { actorRole: 'Student', actorID: p.idNumber, proposalId }).pipe(
       switchMap(() => this.studentAppointments(p).pipe(map(list => {
         const found = list.filter(a => a.id === id)[0];
         if (!found) { throw new Error('Reschedule accepted, but appointment could not be reloaded. Please check your history.'); }
@@ -672,16 +631,16 @@ export class CounselLinkApi {
 
   /** Checks against live data, POSTs, then reads the new row back (the POST response shape is unknown). */
   private submit(p: StudentProfile, req: BookingRequest, replaceId: number): Observable<Appointment> {
-    return forkJoin(this.studentAppointments(p), this.getTakenStarts(req.counselorId, req.date), this.getStatuses())
+    return forkJoin(this.studentAppointments(p), this.getAvailability(req.counselorId, req.date), this.getStatuses())
       .pipe(switchMap(r => {
-        const mine = r[0], taken = r[1], statuses = r[2];
+        const mine = r[0], available = r[1], statuses = r[2];
         if (this.hasBookingRestriction(mine, replaceId)) {
           return throwError(new Error('You already have a pending or rescheduled appointment. Resolve it before booking another.'));
         }
         if (mine.some(a => a.id !== replaceId && a.status !== 'Rescheduled' && a.date === req.date && a.startTime === req.startTime)) {
           return throwError(new Error('You already have an appointment at that time.'));
         }
-        if (taken.indexOf(req.startTime) >= 0) {
+        if (!available.some(slot => slot.isAvailable && slot.startTime === req.startTime && slot.endTime === req.endTime)) {
           return throwError(new Error('That time slot is no longer available. Please pick another.'));
         }
         const pendingId = this.statusIdFor(statuses, 'Pending');
@@ -692,6 +651,8 @@ export class CounselLinkApi {
           employeeID: req.counselorId,
           appointmentDate: req.date,
           appointmentTime: req.startTime + ':00',
+          startTime: req.startTime + ':00',
+          endTime: req.endTime + ':00',
           appointmentTypeID: 1, // Student Initiated (constant ID 1 from GET /api/constants/AppointmentType)
           concernTypeID: req.concernTypeId ? +req.concernTypeId : null,
           concernDescription: req.notes || null
@@ -707,7 +668,7 @@ export class CounselLinkApi {
     if (typeof res === 'string' && /^\d+$/.test(res.trim())) { return +res; }
     const first = rows(res)[0];
     const v = first && typeof first === 'object'
-      ? firstDefined(first, ['appointmentID', 'id', 'newAppointmentID', 'insertedID']) : undefined;
+      ? firstDefined(first, ['appointmentID', 'id', 'newId', 'newAppointmentID', 'insertedID']) : undefined;
     return v !== undefined && !isNaN(+v) ? +v : null;
   }
 
