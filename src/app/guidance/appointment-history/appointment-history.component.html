@@ -26,6 +26,12 @@
           <mat-icon>add</mat-icon> Create Appointment
         </button>
       </div>
+      <div *ngIf="activeTab === 'history'" style="margin:0 0 12px">
+        <button mat-stroked-button type="button" class="btn-outline" (click)="showTransferProposals = !showTransferProposals" [attr.aria-expanded]="showTransferProposals">
+          {{ showTransferProposals ? 'Hide counselor changes' : 'Counselor change proposals' }}
+        </button>
+        <app-student-transfer-proposals *ngIf="showTransferProposals" (bookingRefresh)="load()"></app-student-transfer-proposals>
+      </div>
       <div class="filters">
         <mat-form-field class="search">
           <mat-label>Search</mat-label>
