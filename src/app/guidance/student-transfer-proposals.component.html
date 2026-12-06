@@ -1,0 +1,44 @@
+<section class="transfer-panel" aria-label="Counselor change proposals">
+  <div class="transfer-heading"><div><h3>Counselor change proposals</h3><p>Review requests to change your counselor. Your appointment schedule stays the same.</p></div>
+    <div class="transfer-actions"><button mat-stroked-button type="button" class="btn-outline" (click)="refresh()" [disabled]="loading">Refresh proposals</button>
+      <button mat-stroked-button type="button" class="btn-outline" (click)="refreshBookings()" [disabled]="loading">Refresh appointments</button></div></div>
+  <mat-progress-bar mode="indeterminate" *ngIf="loading"></mat-progress-bar>
+  <p class="msg msg-error" *ngIf="error" role="alert">{{ error }}</p>
+  <p class="msg msg-ok" *ngIf="notice" role="status">{{ notice }}</p>
+  <ng-container *ngIf="visible">
+    <p class="transfer-empty" *ngIf="!rows.length">No counselor change proposals.</p>
+    <article class="proposal" *ngFor="let p of rows">
+      <div class="proposal-heading"><strong>Counselor change</strong><span class="transfer-badge" [class.actionable]="actionable(p)">{{ status(p) }}</span></div>
+      <div class="proposal-details">
+        <div><span>Original counselor</span><strong>{{ p.currentCounselorName }}</strong></div>
+        <div><span>Proposed counselor</span><strong>{{ p.destinationCounselorName }}</strong></div>
+        <div><span>Appointment date</span><strong>{{ p.appointmentDate | slice:0:10 }}</strong></div>
+        <div><span>Time (unchanged)</span><strong>{{ time(p.startTime) }} – {{ time(p.endTime) }}</strong></div>
+      </div>
+      <p class="hint">Proposal deadline: {{ deadline(p.expiresUtc) }}</p>
+      <p class="hint" *ngIf="p.state === 'AwaitingCounselor'">The proposed counselor must accept first. No action is needed from you yet.</p>
+      <p class="hint" *ngIf="p.state === 'Committed'">This counselor change was completed. Check your appointment history for current details.</p>
+      <p class="hint" *ngIf="p.state === 'Declined' || p.state === 'Expired' || p.state === 'Withdrawn' || p.state === 'Invalidated'">This proposal is closed. Check your appointment history for your current booking.</p>
+      <div class="transfer-actions proposal-actions" *ngIf="actionable(p)">
+        <button mat-stroked-button type="button" class="btn-outline" (click)="review(p,'decline')" [disabled]="loading || !!reviewed">Decline</button>
+        <button mat-raised-button type="button" class="btn-primary" (click)="review(p,'accept')" [disabled]="loading || !!reviewed">Accept</button>
+      </div>
+    </article>
+  </ng-container>
+</section>
+<ng-template #reviewDialog>
+  <h2 mat-dialog-title>{{ decision === 'accept' ? 'Accept counselor change?' : 'Decline counselor change?' }}</h2>
+  <mat-dialog-content *ngIf="reviewed && visible" class="review-details">
+    <p>Original counselor: <strong>{{ reviewed.currentCounselorName }}</strong></p>
+    <p>Proposed counselor: <strong>{{ reviewed.destinationCounselorName }}</strong></p>
+    <p>Date: <strong>{{ reviewed.appointmentDate | slice:0:10 }}</strong></p>
+    <p>Time: <strong>{{ time(reviewed.startTime) }} – {{ time(reviewed.endTime) }}</strong></p>
+    <p class="hint">Deadline: {{ deadline(reviewed.expiresUtc) }}</p>
+    <p *ngIf="decision === 'accept'">If accepted and verified by the server, your confirmed appointment will move to the proposed counselor. The date and time will not change.</p>
+    <p *ngIf="decision === 'decline'">Declining closes this proposal. It does not cancel your original appointment.</p>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-stroked-button type="button" class="btn-outline" (click)="cancelReview()" [disabled]="loading">Cancel</button>
+    <button mat-raised-button type="button" class="btn-primary" (click)="confirm()" [disabled]="loading || !reviewed || !visible">{{ decision === 'accept' ? 'Confirm acceptance' : 'Confirm decline' }}</button>
+  </mat-dialog-actions>
+</ng-template>

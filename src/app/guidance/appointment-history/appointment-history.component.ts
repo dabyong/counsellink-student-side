@@ -27,6 +27,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
   status: AppointmentStatus | 'All' = 'All';
   search = '';
   activeTab: 'history' | 'followUp' = 'history';
+  showTransferProposals = false;
 
   loading = true;
   error = '';
@@ -206,6 +207,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
 
   setTab(tab: 'history' | 'followUp') {
     if (this.activeTab === tab) { return; }
+    this.showTransferProposals = false;
     this.activeTab = tab;
     this.pageIndex = 0;
     this.load();
