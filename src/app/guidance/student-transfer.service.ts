@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { timeout } from 'rxjs/operators';
+import { validNoticeCursor, parseNoticePage, TransferNoticePage } from './student-transfer-notice-contracts';
 import { StudentTransfer, StudentTransferCommand, StudentTransferResult, verifiedStudentPortal, validUuid,
   parseProposal, sameReview, decisionCommand, parseDecision } from './student-transfer-contracts';
 
@@ -19,6 +20,16 @@ export class StudentTransferService {
     await this.session(student,current);
     if (!current()) { throw {status:401}; }
     return this.http.get<any>(this.base+'proposals').pipe(timeout(15000)).toPromise();
+  }
+  async notifications(after: number,student: string,current: () => boolean): Promise<TransferNoticePage> {
+    if (!validNoticeCursor(after)) { throw {status:400}; }
+    await this.session(student,current);
+    if (!current()) { throw {status:401}; }
+    const params=new HttpParams().set('after',String(after));
+    const value=await this.http.get<any>(this.base+'notifications',{params}).pipe(timeout(15000)).toPromise();
+    const page=parseNoticePage(value,after);
+    if (!current() || !page) { throw {status:409}; }
+    return page;
   }
   async detail(id: string,student: string,current: () => boolean): Promise<StudentTransfer> {
     if (!validUuid(id)) { throw {status:400}; }
