@@ -6,6 +6,28 @@
   <p class="msg msg-error" *ngIf="error" role="alert">{{ error }}</p>
   <p class="msg msg-ok" *ngIf="notice" role="status">{{ notice }}</p>
   <ng-container *ngIf="visible">
+    <section class="transfer-activity" aria-label="Transfer notifications">
+      <div class="transfer-heading"><div><h3>Transfer notifications</h3><p class="transfer-activity-hint">Historical in-app events, not current proposal status. Review the refreshed proposals below before making a decision.</p></div>
+        <button mat-stroked-button type="button" class="btn-outline" (click)="refresh()" [disabled]="loading || !!reviewed">Refresh activity</button></div>
+      <p *ngIf="noticeError" role="alert" class="transfer-activity-hint">{{ noticeError }}</p>
+      <ng-container *ngIf="!noticeError">
+        <p *ngIf="!notices.length" class="transfer-activity-hint">{{ noticeAfter ? 'No more transfer notifications.' : 'No transfer notifications.' }}</p>
+        <div class="transfer-activity-list" *ngIf="notices.length">
+          <article class="transfer-event" *ngFor="let n of notices">
+            <strong>{{ noticeMessage(n) }}</strong>
+            <span>Proposed counselor: {{ n.proposedCounselorName }}</span>
+            <span>Appointment: {{ n.appointmentDate | slice:0:10 }} · {{ time(n.startTime) }} – {{ time(n.endTime) }}</span>
+            <small>Recorded {{ noticeOccurred(n) }}</small>
+          </article>
+        </div>
+        <div class="transfer-actions transfer-activity-paging">
+          <span class="transfer-activity-hint" *ngIf="noticeNext !== null">More events may follow. Events are shown in recorded order.</span>
+          <button *ngIf="noticeAfter" mat-stroked-button type="button" class="btn-outline" (click)="refresh()" [disabled]="loading || !!reviewed">First page</button>
+          <button *ngIf="noticeNext !== null" mat-stroked-button type="button" class="btn-outline" (click)="nextNotices()" [disabled]="loading || !!reviewed">Next page</button>
+        </div>
+      </ng-container>
+    </section>
+
     <p class="transfer-empty" *ngIf="!rows.length">No counselor change proposals.</p>
     <article class="proposal" *ngFor="let p of rows">
       <div class="proposal-heading"><strong>Counselor change</strong><span class="transfer-badge" [class.actionable]="actionable(p)">{{ status(p) }}</span></div>

@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy, DoCheck, Output, EventEmitter, TemplateRef, ViewChild } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { GlobalService } from '../global.service';
+import { TransferNotice, noticeText, validNoticeCursor } from './student-transfer-notice-contracts';
 import { StudentTransferService } from './student-transfer.service';
 import { StudentTransfer, StudentDecision, parseProposals, canDecide, sameReview, decisionCommand,
   label, decisionMessage, safeError, localTime, deadline } from './student-transfer-contracts';
@@ -14,6 +15,7 @@ export class StudentTransferProposalsComponent implements OnInit, OnDestroy, DoC
   private dialogRef: MatDialogRef<any>=null;
   proposals: StudentTransfer[]=[]; reviewed: StudentTransfer=null; decision: StudentDecision=null;
   loading=false; ready=false; error=''; notice='';
+  notices: TransferNotice[]=[]; noticeAfter=0; noticeNext: number | null=null; noticeError='';
   constructor(private global: GlobalService,private api: StudentTransferService,private dialog: MatDialog) {}
   ngOnInit(): void { this.student=String(this.global.requestid()||''); this.token=this.global.getSession(); this.refresh(); }
   private sameSession(): boolean {
@@ -31,18 +33,33 @@ export class StudentTransferProposalsComponent implements OnInit, OnDestroy, DoC
     const ref=this.dialogRef; this.dialogRef=null; this.reviewed=null; this.decision=null;
     if (ref) { ref.close(); }
   }
-  private clear(): void { this.ready=false; this.proposals=[]; this.notice=''; this.closeReview(); }
+  private clear(): void { this.ready=false; this.notices=[]; this.noticeAfter=0; this.noticeNext=null; this.noticeError=''; this.proposals=[]; this.notice=''; this.closeReview(); }
   get visible(): boolean { return this.ready && this.sameSession(); }
   get rows(): StudentTransfer[] { return this.visible?this.proposals:[]; }
   actionable(p: StudentTransfer): boolean { return this.visible && canDecide(p); }
   status(p: StudentTransfer): string { return label(p.state); }
   time(v: string): string { return localTime(v); }
   deadline(v: string): string { return deadline(v); }
-  async refresh(): Promise<void> {
-    if (!this.sameSession()) { return; }
+  noticeMessage(n: TransferNotice): string { return noticeText(n.event); }
+  noticeOccurred(n: TransferNotice): string { return this.deadline(n.occurredUtc); }
+  nextNotices(): void {
+    if (!this.loading && this.visible && this.noticeNext!==null && !this.reviewed) { this.refresh(this.noticeNext); }
+  }
+  async refresh(after=0): Promise<void> {
+    if (!this.sameSession() || !validNoticeCursor(after)) { return; }
     const g=++this.generation,current=()=>g===this.generation && this.sameSession();
     this.clear(); this.error=''; this.loading=true;
     try {
+      try {
+        const page=await this.api.notifications(after,this.student,current);
+        if (!current()) { return; }
+        this.notices=page.items; this.noticeAfter=after; this.noticeNext=page.next;
+      } catch(err) {
+        if (!current()) { return; }
+        if (err && (err.status===401 || err.status===403)) { throw err; }
+        this.noticeError='Transfer activity could not be loaded. Refresh to try again.';
+      }
+      // Notices are historical. Re-read current proposals before allowing any decision.
       const raw=await this.api.proposals(this.student,current);
       if (!current()) { return; }
       const parsed=parseProposals(raw); if (!parsed) { throw {status:409}; }
