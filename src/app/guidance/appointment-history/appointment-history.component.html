@@ -370,8 +370,8 @@
     </dl>
   </mat-dialog-content>
   <mat-dialog-actions class="dlg-actions">
-    <button mat-stroked-button type="button" class="btn-outline" (click)="closeForm()" [disabled]="saving" matTooltip="Keep appointment">Keep appointment</button>
-    <button mat-raised-button type="button" class="btn-primary" (click)="confirmDelete()" [disabled]="saving" matTooltip="Confirm cancellation">Yes, cancel appointment</button>
+    <button mat-stroked-button type="button" class="btn-cancel" (click)="closeForm()" [disabled]="saving" matTooltip="Cancel">Cancel</button>
+    <button mat-raised-button type="button" class="btn-primary" (click)="confirmDelete()" [disabled]="saving" matTooltip="Yes">Yes</button>
   </mat-dialog-actions>
 </ng-template>
 
@@ -389,7 +389,7 @@
     <div class="acceptance-reason" tabindex="0">{{ details.notes || '—' }}</div>
   </mat-dialog-content>
   <mat-dialog-actions class="dlg-actions">
-    <button mat-stroked-button type="button" class="btn-outline" [mat-dialog-close]="false">Cancel</button>
+    <button mat-stroked-button type="button" class="btn-cancel" [mat-dialog-close]="false">Cancel</button>
     <button mat-raised-button type="button" class="btn-primary" [mat-dialog-close]="true">Accept Appointment</button>
   </mat-dialog-actions>
 </ng-template>
