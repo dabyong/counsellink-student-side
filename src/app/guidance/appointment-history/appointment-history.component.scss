@@ -263,26 +263,6 @@ $shadow: 0 1px 3px rgba(0, 0, 0, .15);
     .mat-icon { color: #fff !important; }
   }
 }
-.btn-cancel {
-  background-color: #d32f2f !important;
-  border-color: #d32f2f !important;
-  color: #fff !important;
-  font-weight: 600;
-
-  &:hover:not([disabled]), &:focus-visible:not([disabled]) {
-    background-color: #b71c1c !important;
-    border-color: #b71c1c !important;
-    color: #fff !important;
-  }
-
-  &[disabled] {
-    background-color: #d9a3a3 !important;
-    border-color: #d9a3a3 !important;
-    color: #fff !important;
-  }
-
-  .mat-icon { color: #fff !important; }
-}
 
 // Smaller action buttons inside the table
 .btn-sm { font-size: 12px !important; padding: 0 10px !important; height: 28px !important; line-height: 26px !important; min-width: 0 !important; }

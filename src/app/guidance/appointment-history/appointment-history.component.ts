@@ -481,9 +481,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
       type: 'question',
       showCancelButton: true,
       confirmButtonText: 'Yes, send request',
-      cancelButtonText: 'Go back',
-      confirmButtonColor: '#294a70',
-      cancelButtonColor: '#d32f2f'
+      cancelButtonText: 'Go back'
     }).then(result => {
       if (!result.value) { return; }
       this.draftSaving = true;
@@ -579,9 +577,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
       type: 'warning',
       showCancelButton: true,
       confirmButtonText: 'Discard Changes',
-      cancelButtonText: 'Continue Editing',
-      confirmButtonColor: '#294a70',
-      cancelButtonColor: '#d32f2f'
+      cancelButtonText: 'Continue Editing'
     }).then(result => {
       if (result.value) { closeDialog(); }
     });
@@ -603,9 +599,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
       type: 'warning',
       showCancelButton: true,
       confirmButtonText: 'Yes, delete draft',
-      cancelButtonText: 'Keep draft',
-      confirmButtonColor: '#294a70',
-      cancelButtonColor: '#d32f2f'
+      cancelButtonText: 'Keep draft'
     }).then(result => {
       if (!result.value) { return; }
       this.draftSvc.deleteDraft(draftId, sid).subscribe(() => {
@@ -627,9 +621,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
       type: 'warning',
       showCancelButton: true,
       confirmButtonText: 'Yes, delete draft',
-      cancelButtonText: 'Keep draft',
-      confirmButtonColor: '#294a70',
-      cancelButtonColor: '#d32f2f'
+      cancelButtonText: 'Keep draft'
     }).then(result => {
       if (!result.value) { return; }
       this.draftSvc.deleteDraft(draft.id, sid).subscribe(() => { this.loadDrafts(); });
@@ -839,8 +831,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
       title: 'Time slot unavailable',
       text: 'Another appointment already has a pending reschedule request for this exact date and time. Please choose a different available time. The slot can be used again once that pending request has been resolved.',
       type: 'warning',
-      confirmButtonText: 'Choose another time',
-      confirmButtonColor: '#294a70'
+      confirmButtonText: 'Choose another time'
     });
 
     return true;
@@ -872,9 +863,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
       type: 'warning',
       showCancelButton: true,
       confirmButtonText: 'Yes, discard',
-      cancelButtonText: 'Keep editing',
-      confirmButtonColor: '#294a70',
-      cancelButtonColor: '#d32f2f'
+      cancelButtonText: 'Keep editing'
     }).then(result => {
       if (result.value) { this.closeForm(); }
     });
@@ -1013,9 +1002,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
       type: 'question',
       showCancelButton: true,
       confirmButtonText,
-      cancelButtonText: 'Go back',
-      confirmButtonColor: '#294a70',
-      cancelButtonColor: '#d32f2f'
+      cancelButtonText: 'Go back'
     }).then(result => {
       if (!result.value) {
         this.saving = false;

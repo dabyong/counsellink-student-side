@@ -140,7 +140,7 @@
                     <!-- Student-initiated: student can withdraw the pending request. -->
                     <ng-container *ngIf="!isCounselorInitiated(a)">
                       <button mat-stroked-button type="button" matTooltip="Cancel appointment"
-                        class="btn-cancel btn-sm btn-icon" [disabled]="actionLoading"
+                        class="btn-outline btn-sm btn-icon" [disabled]="actionLoading"
                         (click)="requestDelete(a)"><mat-icon>cancel</mat-icon></button>
                     </ng-container>
                   </ng-container>
@@ -269,7 +269,7 @@
 
   <!-- Normal booking mode: Book + Save as Draft -->
   <mat-dialog-actions class="dlg-actions" *ngIf="!isDraftMode && mode === 'book'">
-    <button mat-button type="button" class="btn-cancel" (click)="cancelForm()" [disabled]="saving || draftSaving" matTooltip="Close without saving">Cancel</button>
+    <button mat-button type="button" (click)="cancelForm()" [disabled]="saving || draftSaving" matTooltip="Close without saving">Cancel</button>
     <button mat-stroked-button type="button" class="btn-outline" (click)="saveDraft(formDialog)"
       [disabled]="saving || draftSaving" matTooltip="Save appointment as a draft">
       {{ draftSaving ? 'Saving...' : 'Save as Draft' }}
@@ -281,7 +281,7 @@
 
   <!-- Edit appointment: retain time-slot selection and submit the concern changes together. -->
   <mat-dialog-actions class="dlg-actions" *ngIf="!isDraftMode && mode === 'reschedule'">
-    <button mat-button type="button" class="btn-cancel" (click)="cancelForm()" [disabled]="saving" matTooltip="Close without saving">Cancel</button>
+    <button mat-button type="button" (click)="cancelForm()" [disabled]="saving" matTooltip="Close without saving">Cancel</button>
     <button mat-raised-button type="button" class="btn-primary" (click)="submit()" [disabled]="!canSubmit" matTooltip="Submit appointment changes">
       <ng-container *ngIf="editingConcernDetails"><mat-icon>check</mat-icon> {{ saving ? 'Submitting...' : 'Submit Changes' }}</ng-container>
       <ng-container *ngIf="!editingConcernDetails">{{ saving ? 'Submitting...' : (isFollowUp(target) ? 'Request Reschedule' : 'Reschedule') }}</ng-container>
@@ -290,7 +290,7 @@
 
   <!-- Draft editing mode: Submit Draft + Cancel Draft + Save -->
   <mat-dialog-actions class="dlg-actions draft-dialog-actions" *ngIf="isDraftMode">
-    <button mat-button type="button" class="btn-cancel" (click)="cancelDraftEdit()" [disabled]="saving || draftSaving" matTooltip="Close draft without saving">Cancel</button>
+    <button mat-button type="button" (click)="cancelDraftEdit()" [disabled]="saving || draftSaving" matTooltip="Close draft without saving">Cancel</button>
     <button mat-stroked-button type="button" class="btn-outline" (click)="saveDraft(formDialog)"
       [disabled]="saving || draftSaving" matTooltip="Save draft changes">
       {{ draftSaving ? 'Saving...' : 'Save Draft' }}
@@ -370,7 +370,7 @@
     </dl>
   </mat-dialog-content>
   <mat-dialog-actions class="dlg-actions">
-    <button mat-stroked-button type="button" class="btn-cancel" (click)="closeForm()" [disabled]="saving" matTooltip="Keep appointment">Keep appointment</button>
+    <button mat-stroked-button type="button" class="btn-outline" (click)="closeForm()" [disabled]="saving" matTooltip="Keep appointment">Keep appointment</button>
     <button mat-raised-button type="button" class="btn-primary" (click)="confirmDelete()" [disabled]="saving" matTooltip="Confirm cancellation">Yes, cancel appointment</button>
   </mat-dialog-actions>
 </ng-template>
@@ -389,7 +389,7 @@
     <div class="acceptance-reason" tabindex="0">{{ details.notes || '—' }}</div>
   </mat-dialog-content>
   <mat-dialog-actions class="dlg-actions">
-    <button mat-stroked-button type="button" class="btn-cancel" [mat-dialog-close]="false">Cancel</button>
+    <button mat-stroked-button type="button" class="btn-outline" [mat-dialog-close]="false">Cancel</button>
     <button mat-raised-button type="button" class="btn-primary" [mat-dialog-close]="true">Accept Appointment</button>
   </mat-dialog-actions>
 </ng-template>
@@ -405,7 +405,7 @@
     </dl>
   </mat-dialog-content>
   <mat-dialog-actions class="dlg-actions">
-    <button mat-stroked-button type="button" class="btn-cancel" [mat-dialog-close]="false">Cancel</button>
+    <button mat-stroked-button type="button" class="btn-outline" [mat-dialog-close]="false">Cancel</button>
     <button mat-raised-button type="button" class="btn-primary" [mat-dialog-close]="true">Reschedule</button>
   </mat-dialog-actions>
 </ng-template>
