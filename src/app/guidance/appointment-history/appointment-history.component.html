@@ -269,7 +269,7 @@
 
   <!-- Normal booking mode: Book + Save as Draft -->
   <mat-dialog-actions class="dlg-actions" *ngIf="!isDraftMode && mode === 'book'">
-    <button mat-button type="button" (click)="closeForm()" [disabled]="saving || draftSaving" matTooltip="Close without saving">Cancel</button>
+    <button mat-button type="button" (click)="cancelForm()" [disabled]="saving || draftSaving" matTooltip="Close without saving">Cancel</button>
     <button mat-stroked-button type="button" class="btn-outline" (click)="saveDraft(formDialog)"
       [disabled]="saving || draftSaving" matTooltip="Save appointment as a draft">
       {{ draftSaving ? 'Saving...' : 'Save as Draft' }}
@@ -281,7 +281,7 @@
 
   <!-- Edit appointment: retain time-slot selection and submit the concern changes together. -->
   <mat-dialog-actions class="dlg-actions" *ngIf="!isDraftMode && mode === 'reschedule'">
-    <button mat-button type="button" (click)="closeForm()" [disabled]="saving" matTooltip="Close without saving">Cancel</button>
+    <button mat-button type="button" (click)="cancelForm()" [disabled]="saving" matTooltip="Close without saving">Cancel</button>
     <button mat-raised-button type="button" class="btn-primary" (click)="submit()" [disabled]="!canSubmit" matTooltip="Submit appointment changes">
       <ng-container *ngIf="editingConcernDetails"><mat-icon>check</mat-icon> {{ saving ? 'Submitting...' : 'Submit Changes' }}</ng-container>
       <ng-container *ngIf="!editingConcernDetails">{{ saving ? 'Submitting...' : (isFollowUp(target) ? 'Request Reschedule' : 'Reschedule') }}</ng-container>
@@ -360,13 +360,18 @@
 
 <!-- Cancel confirmation dialog -->
 <ng-template #confirmDialog>
-  <h2 mat-dialog-title>Cancel appointment</h2>
-  <mat-dialog-content>
-    <p>Cancel this appointment? It cannot be undone.</p>
+  <h2 mat-dialog-title class="acceptance-title">Are you sure you want to cancel this appointment?</h2>
+  <mat-dialog-content class="dlg-body acceptance-content">
+    <p>This will cancel your appointment. This action cannot be undone.</p>
+    <dl class="acceptance-schedule" *ngIf="confirmTarget">
+      <div><dt>Appointment Date</dt><dd>{{ confirmTarget.date | date:'EEEE, MMMM d, y' }}</dd></div>
+      <div><dt>Appointment Time</dt><dd>{{ time(confirmTarget) }}</dd></div>
+      <div><dt>Counselor</dt><dd>{{ confirmTarget.counselorName || '—' }}</dd></div>
+    </dl>
   </mat-dialog-content>
   <mat-dialog-actions class="dlg-actions">
-    <button mat-button type="button" (click)="closeForm()" [disabled]="saving" matTooltip="Keep appointment">No</button>
-    <button mat-raised-button type="button" class="btn-primary" (click)="confirmDelete()" [disabled]="saving" matTooltip="Confirm cancellation">Yes</button>
+    <button mat-stroked-button type="button" class="btn-outline" (click)="closeForm()" [disabled]="saving" matTooltip="Keep appointment">Keep appointment</button>
+    <button mat-raised-button type="button" class="btn-primary" (click)="confirmDelete()" [disabled]="saving" matTooltip="Confirm cancellation">Yes, cancel appointment</button>
   </mat-dialog-actions>
 </ng-template>
 
