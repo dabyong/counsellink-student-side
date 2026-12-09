@@ -42,7 +42,7 @@
       <p class="hint" *ngIf="p.state === 'Committed'">This counselor change was completed. Check your appointment history for current details.</p>
       <p class="hint" *ngIf="p.state === 'Declined' || p.state === 'Expired' || p.state === 'Withdrawn' || p.state === 'Invalidated'">This proposal is closed. Check your appointment history for your current booking.</p>
       <div class="transfer-actions proposal-actions" *ngIf="actionable(p)">
-        <button mat-stroked-button type="button" class="btn-cancel" (click)="review(p,'decline')" [disabled]="loading || !!reviewed">Decline</button>
+        <button mat-stroked-button type="button" class="btn-outline" (click)="review(p,'decline')" [disabled]="loading || !!reviewed">Decline</button>
         <button mat-raised-button type="button" class="btn-primary" (click)="review(p,'accept')" [disabled]="loading || !!reviewed">Accept</button>
       </div>
     </article>
@@ -60,7 +60,7 @@
     <p *ngIf="decision === 'decline'">Declining closes this proposal. It does not cancel your original appointment.</p>
   </mat-dialog-content>
   <mat-dialog-actions align="end">
-    <button mat-stroked-button type="button" class="btn-cancel" (click)="cancelReview()" [disabled]="loading">Cancel</button>
+    <button mat-stroked-button type="button" class="btn-outline" (click)="cancelReview()" [disabled]="loading">Cancel</button>
     <button mat-raised-button type="button" class="btn-primary" (click)="confirm()" [disabled]="loading || !reviewed || !visible">{{ decision === 'accept' ? 'Confirm acceptance' : 'Confirm decline' }}</button>
   </mat-dialog-actions>
 </ng-template>
