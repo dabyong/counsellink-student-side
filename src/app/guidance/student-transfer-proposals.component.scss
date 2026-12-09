@@ -8,6 +8,9 @@
 .btn-primary[disabled] { background:#b7c4d3 !important; }
 .btn-outline { color:#294a70 !important; border-color:#294a70 !important; }
 .btn-outline[disabled] { opacity:.55; }
+.btn-cancel { background:#d32f2f !important; border-color:#d32f2f !important; color:#fff !important; font-weight:600; }
+.btn-cancel:hover:not([disabled]), .btn-cancel:focus-visible:not([disabled]) { background:#b71c1c !important; border-color:#b71c1c !important; color:#fff !important; }
+.btn-cancel[disabled] { background:#d9a3a3 !important; border-color:#d9a3a3 !important; opacity:.65; }
 .proposal { border:1px solid #d9dee5; border-radius:4px; margin:10px 0; padding:12px; }
 .proposal-details { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:12px 0; }
 .proposal-details span { display:block; font-size:12px; color:#5f6b7a; }
