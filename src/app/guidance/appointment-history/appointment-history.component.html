@@ -26,12 +26,6 @@
           <mat-icon>add</mat-icon> Create Appointment
         </button>
       </div>
-      <div *ngIf="activeTab === 'history'" style="margin:0 0 12px">
-        <button mat-stroked-button type="button" class="btn-outline" (click)="showTransferProposals = !showTransferProposals" [attr.aria-expanded]="showTransferProposals">
-          {{ showTransferProposals ? 'Hide counselor changes' : 'Counselor change proposals' }}
-        </button>
-        <app-student-transfer-proposals *ngIf="showTransferProposals" (bookingRefresh)="load()"></app-student-transfer-proposals>
-      </div>
       <div class="filters">
         <mat-form-field class="search">
           <mat-label>Search</mat-label>
@@ -100,7 +94,7 @@
               <td class="col-date" data-label="Date">{{ a.date | date:'MMM d, y' }}</td>
               <td class="col-time" data-label="Time">{{ time(a) }}</td>
               <td class="col-type" data-label="Type">
-                <span class="type-badge">{{ isFollowUp(a) ? 'Follow Up' : (a.counselingTypeName || '—') }}</span>
+                <span class="type-badge" [ngClass]="appointmentTypeClass(a)">{{ isFollowUp(a) ? 'Follow Up' : (a.counselingTypeName || '—') }}</span>
               </td>
               <td class="col-concern" data-label="Concern">{{ a.concernTypeName || '—' }}</td>
               <td class="col-notes" data-label="Reason">{{ shortDescription(a.notes) }}</td>
@@ -312,13 +306,16 @@
 <ng-template #draftsListDialog>
   <h2 mat-dialog-title>Saved Drafts ({{ drafts.length }})</h2>
   <mat-dialog-content class="drafts-dialog-content">
-    <p class="drafts-dialog-intro">Select a draft to view its details or edit it before submitting.</p>
-    <div class="table-wrap" *ngIf="drafts.length">
+    <p class="drafts-dialog-intro" *ngIf="drafts.length">Select a draft to view its details or edit it before submitting.</p>
+    <div class="table-wrap">
       <table class="appt-table drafts-table">
         <thead><tr>
           <th>Concern</th><th>Preferred Date</th><th>Time</th><th>Status</th><th>Actions</th>
         </tr></thead>
         <tbody>
+          <tr *ngIf="!drafts.length" class="drafts-empty-row">
+            <td colspan="5">You have no saved drafts yet.</td>
+          </tr>
           <tr *ngFor="let d of drafts">
             <td data-label="Concern">{{ d.concernTypeName || '—' }}</td>
             <td data-label="Preferred Date">{{ d.date ? (d.date | date:'MMM d, y') : 'Not selected' }}</td>

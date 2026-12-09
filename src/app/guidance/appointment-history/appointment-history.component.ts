@@ -27,7 +27,6 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
   status: AppointmentStatus | 'All' = 'All';
   search = '';
   activeTab: 'history' | 'followUp' = 'history';
-  showTransferProposals = false;
 
   loading = true;
   error = '';
@@ -207,7 +206,6 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
 
   setTab(tab: 'history' | 'followUp') {
     if (this.activeTab === tab) { return; }
-    this.showTransferProposals = false;
     this.activeTab = tab;
     this.pageIndex = 0;
     this.load();
@@ -234,6 +232,16 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
   /** True only for appointments created by the counselor. */
   isCounselorInitiated(a: Appointment): boolean {
     return (a.counselingTypeName || '').trim().toLowerCase() === 'counselor initiated';
+  }
+
+  /** CSS class for the appointment-origin badge; unknown types retain the neutral style. */
+  appointmentTypeClass(a: Appointment): string {
+    if (!a || this.isFollowUp(a)) { return ''; }
+    const type = (a.counselingTypeName || '').trim().toLowerCase();
+    if (type === 'student initiated') { return 'type-student-initiated'; }
+    if (type === 'counselor initiated') { return 'type-counselor-initiated'; }
+    if (type === 'walk-in' || type === 'walk in') { return 'type-walk-in'; }
+    return '';
   }
 
   // ----------------------------------------------------------- booking dialog
