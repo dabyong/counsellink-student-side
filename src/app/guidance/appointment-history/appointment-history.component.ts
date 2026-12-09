@@ -470,13 +470,18 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const draftCounselorName = (this.counselor && this.counselor.name) || this.activeDraft.counselorName || 'your counselor';
+    const draftDateLabel = this.confirmationDate(mergedDate);
+    const draftTimeLabel = this.guidance.formatTime(this.selected.startTime) + ' - ' + this.guidance.formatTime(this.selected.endTime);
+    const draftConcernName = concernName || this.activeDraft.concernTypeName || 'Not specified';
     Swal({
-      title: 'Send appointment request?',
-      html: 'This will send your counseling request to the guidance counselor for review.',
+      title: 'Are you sure you want to send this appointment request?',
+      text: 'Counselor: ' + draftCounselorName + '. Date: ' + draftDateLabel + '. Time: ' + draftTimeLabel +
+        '. Concern: ' + draftConcernName + '. This request will be sent to the guidance counselor for review.',
       type: 'question',
       showCancelButton: true,
-      confirmButtonText: 'Yes, send it',
-      cancelButtonText: 'Not yet'
+      confirmButtonText: 'Yes, send request',
+      cancelButtonText: 'Go back'
     }).then(result => {
       if (!result.value) { return; }
       this.draftSaving = true;
@@ -586,13 +591,15 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
     if (!this.activeDraft) { return; }
     const draftId = this.activeDraft.id;
     const sid = this.studentId;
+    const draftSummary = (this.activeDraft.concernTypeName || 'Appointment draft') + ' · ' +
+      (this.activeDraft.date ? this.confirmationDate(this.activeDraft.date) : 'No date selected') + ' · ' + this.draftTime(this.activeDraft);
     Swal({
-      title: 'Delete this draft?',
-      text: 'The draft will be permanently removed. This cannot be undone.',
+      title: 'Are you sure you want to delete this saved draft?',
+      text: draftSummary + '. This action cannot be undone.',
       type: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'Delete draft',
-      cancelButtonText: 'Keep it'
+      confirmButtonText: 'Yes, delete draft',
+      cancelButtonText: 'Keep draft'
     }).then(result => {
       if (!result.value) { return; }
       this.draftSvc.deleteDraft(draftId, sid).subscribe(() => {
@@ -606,13 +613,15 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
 
   deleteDraftFromList(draft: AppointmentDraft) {
     const sid = this.studentId;
+    const draftSummary = (draft.concernTypeName || 'Appointment draft') + ' · ' +
+      (draft.date ? this.confirmationDate(draft.date) : 'No date selected') + ' · ' + this.draftTime(draft);
     Swal({
-      title: 'Delete this draft?',
-      text: 'The draft will be permanently removed.',
+      title: 'Are you sure you want to delete this saved draft?',
+      text: draftSummary + '. This action cannot be undone.',
       type: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'Delete',
-      cancelButtonText: 'Cancel'
+      confirmButtonText: 'Yes, delete draft',
+      cancelButtonText: 'Keep draft'
     }).then(result => {
       if (!result.value) { return; }
       this.draftSvc.deleteDraft(draft.id, sid).subscribe(() => { this.loadDrafts(); });
