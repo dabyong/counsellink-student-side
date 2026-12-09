@@ -470,13 +470,18 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const draftCounselorName = (this.counselor && this.counselor.name) || this.activeDraft.counselorName || 'your counselor';
+    const draftDateLabel = this.confirmationDate(mergedDate);
+    const draftTimeLabel = this.guidance.formatTime(this.selected.startTime) + ' - ' + this.guidance.formatTime(this.selected.endTime);
+    const draftConcernName = concernName || this.activeDraft.concernTypeName || 'Not specified';
     Swal({
-      title: 'Send appointment request?',
-      html: 'This will send your counseling request to the guidance counselor for review.',
+      title: 'Are you sure you want to send this appointment request?',
+      text: 'Counselor: ' + draftCounselorName + '. Date: ' + draftDateLabel + '. Time: ' + draftTimeLabel +
+        '. Concern: ' + draftConcernName + '. This request will be sent to the guidance counselor for review.',
       type: 'question',
       showCancelButton: true,
-      confirmButtonText: 'Yes, send it',
-      cancelButtonText: 'Not yet'
+      confirmButtonText: 'Yes, send request',
+      cancelButtonText: 'Go back'
     }).then(result => {
       if (!result.value) { return; }
       this.draftSaving = true;
@@ -586,13 +591,15 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
     if (!this.activeDraft) { return; }
     const draftId = this.activeDraft.id;
     const sid = this.studentId;
+    const draftSummary = (this.activeDraft.concernTypeName || 'Appointment draft') + ' · ' +
+      (this.activeDraft.date ? this.confirmationDate(this.activeDraft.date) : 'No date selected') + ' · ' + this.draftTime(this.activeDraft);
     Swal({
-      title: 'Delete this draft?',
-      text: 'The draft will be permanently removed. This cannot be undone.',
+      title: 'Are you sure you want to delete this saved draft?',
+      text: draftSummary + '. This action cannot be undone.',
       type: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'Delete draft',
-      cancelButtonText: 'Keep it'
+      confirmButtonText: 'Yes, delete draft',
+      cancelButtonText: 'Keep draft'
     }).then(result => {
       if (!result.value) { return; }
       this.draftSvc.deleteDraft(draftId, sid).subscribe(() => {
@@ -606,13 +613,15 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
 
   deleteDraftFromList(draft: AppointmentDraft) {
     const sid = this.studentId;
+    const draftSummary = (draft.concernTypeName || 'Appointment draft') + ' · ' +
+      (draft.date ? this.confirmationDate(draft.date) : 'No date selected') + ' · ' + this.draftTime(draft);
     Swal({
-      title: 'Delete this draft?',
-      text: 'The draft will be permanently removed.',
+      title: 'Are you sure you want to delete this saved draft?',
+      text: draftSummary + '. This action cannot be undone.',
       type: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'Delete',
-      cancelButtonText: 'Cancel'
+      confirmButtonText: 'Yes, delete draft',
+      cancelButtonText: 'Keep draft'
     }).then(result => {
       if (!result.value) { return; }
       this.draftSvc.deleteDraft(draft.id, sid).subscribe(() => { this.loadDrafts(); });
@@ -833,6 +842,33 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
     this.dialogRef.afterClosed().subscribe(() => this.dialogRef = null);
   }
 
+  /** Close the booking/reschedule form; ask first when entered details would be discarded. */
+  cancelForm() {
+    if (this.saving || this.draftSaving) { return; }
+    const hasUnsavedDetails = !!(
+      this.form.concernTypeId || this.form.date || (this.form.notes && this.form.notes.trim()) ||
+      this.selected || (this.followUpRescheduleNote && this.followUpRescheduleNote.trim())
+    );
+    if (!hasUnsavedDetails) {
+      this.closeForm();
+      return;
+    }
+
+    const isFollowUp = this.mode === 'reschedule' && this.isFollowUp(this.target);
+    Swal({
+      title: 'Are you sure you want to discard these details?',
+      text: isFollowUp
+        ? 'Your selected follow-up date, time, and note will be lost. No reschedule request will be sent.'
+        : 'Your entered appointment or reschedule details will be lost. No request will be sent.',
+      type: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, discard',
+      cancelButtonText: 'Keep editing'
+    }).then(result => {
+      if (result.value) { this.closeForm(); }
+    });
+  }
+
   closeForm() {
     if (this.saving) { return; }
     if (this.dialogRef) { this.dialogRef.close(); }
@@ -913,6 +949,7 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
     return !!this.selected && !!this.form.date && !this.saving;
   }
 
+  /** Ask for a final review before sending any appointment or reschedule request. */
   submit() {
     if (!this.canSubmit) { return; }
     if (this.mode === 'reschedule' && this.target &&
@@ -920,9 +957,73 @@ export class AppointmentHistoryComponent implements OnInit, OnDestroy {
       this.formError = 'This appointment is already closed and cannot be rescheduled.';
       return;
     }
-    const s = this.selected;
+
+    const slot = this.selected;
+    const dateLabel = this.confirmationDate(this.form.date);
+    const timeLabel = this.guidance.formatTime(slot.startTime) + ' - ' + this.guidance.formatTime(slot.endTime);
+    const counselorName = this.isFollowUp(this.target)
+      ? (this.target.counselorName || 'your counselor')
+      : ((this.counselor && this.counselor.name) || (this.target && this.target.counselorName) || 'your counselor');
+    let title = '';
+    let text = '';
+    let confirmButtonText = '';
+
+    if (this.mode === 'book') {
+      const concernName = (this.concernTypes.find(c => c.id === this.form.concernTypeId) || { name: 'Not specified' }).name;
+      title = 'Are you sure you want to send this appointment request?';
+      text = 'Counselor: ' + counselorName + '. Date: ' + dateLabel + '. Time: ' + timeLabel +
+        '. Concern: ' + concernName + '. Your request will be sent for counselor review; it is not confirmed yet.';
+      confirmButtonText = 'Send appointment request';
+    } else if (this.isFollowUp(this.target)) {
+      title = 'Are you sure you want to request this follow-up reschedule?';
+      text = 'New date: ' + dateLabel + '. New time: ' + timeLabel +
+        '. This request will be sent to ' + counselorName + ' for approval.' +
+        (this.followUpRescheduleNote.trim() ? ' Note: ' + this.followUpRescheduleNote.trim() : '');
+      confirmButtonText = 'Send reschedule request';
+    } else if (this.editingConcernDetails) {
+      const concernName = (this.concernTypes.find(c => c.id === this.form.concernTypeId) || { name: 'Not specified' }).name;
+      title = 'Are you sure you want to submit these appointment changes?';
+      text = 'Updated concern: ' + concernName + '. Proposed date: ' + dateLabel +
+        '. Proposed time: ' + timeLabel + '. Your changes will be sent to your counselor for review.';
+      confirmButtonText = 'Submit changes';
+    } else {
+      title = 'Are you sure you want to request this reschedule?';
+      text = 'New date: ' + dateLabel + '. New time: ' + timeLabel +
+        '. Your current appointment will remain unchanged until the counselor confirms the request.';
+      confirmButtonText = 'Send reschedule request';
+    }
+
+    // Lock the form while the confirmation card is open to prevent duplicate submissions.
     this.saving = true;
     this.formError = '';
+    Swal({
+      title,
+      text,
+      type: 'question',
+      showCancelButton: true,
+      confirmButtonText,
+      cancelButtonText: 'Go back'
+    }).then(result => {
+      if (!result.value) {
+        this.saving = false;
+        return;
+      }
+      this.submitConfirmed(slot);
+    });
+  }
+
+  /** Format a date-only value without allowing timezone conversion to shift the day. */
+  private confirmationDate(value: string): string {
+    const date = this.parseDateInput(value);
+    return date ? date.toLocaleDateString() : (value || 'Not selected');
+  }
+
+  /** Execute the already-confirmed booking or reschedule request. */
+  private submitConfirmed(s: TimeSlot) {
+    if (!s) {
+      this.saving = false;
+      return;
+    }
 
     if (this.mode === 'book') {
       const req: BookingRequest = {
